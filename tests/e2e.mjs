@@ -143,13 +143,14 @@ try {
   // Activate a control from the DOM (immune to sticky-header hit testing).
   const __activate = (selector) => page.$eval(selector, (element) => element.click());
   // Scroll a strip to one of its chips using the shared carousel helper.
-  const __stripReveal = (track, episode) => page.evaluate(async (trackSelector, ep) => {
+  const __stripReveal = (itemSelector) => page.evaluate(async (selector) => {
     const { revealInTrack } = await import('./js/ui/scrollRail.js');
-    const element = document.querySelector(trackSelector);
-    revealInTrack(element, element.querySelector(`[data-epstrip="${ep}"]`));
+    const item = document.querySelector(selector);
+    const track = item.closest('.ep-strip-track, .rail-track, .tabs-scroll');
+    revealInTrack(track, item);
     await new Promise((resolve) => setTimeout(resolve, 400));
-    return element.scrollLeft;
-  }, track, episode);
+    return track.scrollLeft;
+  }, itemSelector);
 
   console.log('Update notices');
   check('new release opens an accessible violet status window and traps keyboard focus', await (async () => {
@@ -344,7 +345,8 @@ try {
     const strip = await count('#episode-strip .ep-chip');
     const current = await page.$eval('#episode-track .ep-chip.current', (e) => e.textContent.trim());
     const prevDisabled = await page.$eval('#episode-strip [data-epdir="-1"]', (e) => e.disabled);
-    return servers === 2 && strip >= 5 && current === '1' && prevDisabled === true;
+    if (!(servers === 2 && strip >= 5 && current === '1' && prevDisabled === true)) throw new Error(`sliders: servers=${servers} chips=${strip} current=${current} prevDisabled=${prevDisabled}`);
+    return true;
   })());
   check('watch episode strip slides across a long series', await (async () => {
     // A short mock series fits on desktop, so verify the strip against a
@@ -352,15 +354,20 @@ try {
     await page.setViewport({ width: 380, height: 800 });
     await visit('/watch/1001/1', '#episode-strip [data-epdir="1"]');
     const overflow = await page.$eval('#episode-track', (e) => e.scrollWidth - e.clientWidth > 2);
-    const before = await __stripReveal('#episode-track', 14);
+    const before = await __stripReveal('#episode-track .ep-chip[data-epstrip="14"]');
+    const link = await page.$eval('#episode-track .ep-chip[data-epstrip="14"]', (e) => e.getAttribute('href'));
+    if (link !== '#/watch/1001/14') throw new Error(`episode chip link was lost: ${link}`);
     const prevEnabled = await page.$eval('#episode-strip [data-epdir="-1"]', (e) => !e.disabled);
+    const chips = await count('#episode-track .ep-chip');
     await page.setViewport({ width: 1440, height: 900 });
-    return overflow && before > 0 && prevEnabled;
+    if (!overflow || before <= 0 || !prevEnabled) throw new Error(`strip: chips=${chips} overflow=${overflow} scrolled=${before} prev=${prevEnabled}`);
+    return true;
   })());
   check('watch page offers an up-next episode card', await (async () => {
-    const ok = await page.$eval('#up-next .up-next-card', (e) => e.getAttribute('href') === '#/watch/1000/2');
-    await page.$eval('#episode-strip [data-epstrip="1"]', (e) => e.click());
-    return ok;
+    await visit('/watch/1000/1', '#up-next .up-next-card');
+    const next = await page.$eval('#up-next .up-next-card', (e) => e.getAttribute('href'));
+    const current = await page.$eval('#episode-track .ep-chip.current', (e) => e.getAttribute('data-epstrip'));
+    return next === '#/watch/1000/2' && current === '1';
   })());
   check('watch page links free streaming services without embedding them', await (async () => {
     const chips = await page.$$eval('.watch-free .free-chip', (a) => a.map((x) => ({ href: x.getAttribute('href') || '', target: x.getAttribute('target'), text: x.textContent })));
@@ -541,7 +548,13 @@ try {
     const a = event(), b = event(); range.dispatchEvent(a); mark.dispatchEvent(b);
     return !a.defaultPrevented && !b.defaultPrevented;
   }));
-  check('mark watched updates tracker', await (async () => { await visit('/watch/1000/2', '#markbtn'); await page.click('#markbtn'); await new Promise((r) => setTimeout(r, 300)); const s = JSON.parse(await page.evaluate(() => localStorage.getItem('nx:marks'))); return s['anime:1000']?.includes(2); })());
+  check('mark watched updates tracker', await (async () => {
+    await visit('/watch/1000/2', '#markbtn');
+    await __activate('#markbtn');
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('nx:marks') || '{}')['anime:1000'] || []).includes(2), { timeout: 4000 }).catch(() => {});
+    const s = JSON.parse(await page.evaluate(() => localStorage.getItem('nx:marks') || '{}'));
+    return s['anime:1000']?.includes(2);
+  })());
   check('search page', await visit('/search?type=anime&q=frieren', '.grid .card', { shot: 'search' }));
   check('browse by genre', await visit('/search?type=anime&genre=Action', '.grid .card'));
   check('search previews matching anime while typing', await (async () => {
