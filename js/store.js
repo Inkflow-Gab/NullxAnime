@@ -68,6 +68,17 @@ export function applySettings() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tc);
 }
 
+/* ---------------- Remembered browse preferences ------------------------------ */
+// Small per-feature memory (last sort, last filters) so returning to Browse keeps
+// the viewer's choices. Deliberately separate from Settings, which users back up.
+let prefs = read('prefs', {});
+export const getPref = (key, fallback = null) => (key in prefs ? prefs[key] : fallback);
+export function setPref(key, value) {
+  prefs = { ...prefs, [key]: value };
+  write('prefs', prefs);
+  return value;
+}
+
 /* ---------------- Library (the tracker) --------------------------------------- */
 // entry = { type: 'anime'|'manga', id, title, cover, status, progress, total, score, notes, format, addedAt, updatedAt }
 export const STATUSES = ['current', 'planning', 'completed', 'paused', 'dropped'];
@@ -178,7 +189,7 @@ export function pushSearch(q) {
 export function clearSearches() { searches = []; write('searches', searches); }
 
 /* ---------------- Backup ------------------------------------------------------------- */
-const BACKUP_KEYS = ['settings', 'library', 'history', 'marks', 'positions', 'mylinks', 'searches'];
+const BACKUP_KEYS = ['settings', 'library', 'history', 'marks', 'positions', 'mylinks', 'searches', 'prefs'];
 export function exportAll() {
   const data = { app: 'NullxAnime', version: 1, exportedAt: new Date().toISOString() };
   for (const k of BACKUP_KEYS) data[k] = read(k, null);
@@ -197,6 +208,7 @@ export function importAll(data, { merge = true } = {}) {
   }
   if (data.positions) { positions = merge ? { ...positions, ...data.positions } : data.positions; write('positions', positions); }
   if (data.mylinks) { myLinks = merge ? { ...myLinks, ...data.mylinks } : data.mylinks; write('mylinks', myLinks); }
+  if (data.prefs) { prefs = merge ? { ...prefs, ...data.prefs } : data.prefs; write('prefs', prefs); }
   if (data.profile) importProfile(data.profile, { merge });
   else if (data.marks && typeof data.marks === 'object') {
     // Older backups have marks but no XP ledger; restore them quietly.
@@ -210,7 +222,7 @@ export function importAll(data, { merge = true } = {}) {
 export function wipeAll() {
   for (const k of BACKUP_KEYS) { try { localStorage.removeItem(P + k); } catch {} }
   resetProfile();
-  settings = { ...DEFAULT_SETTINGS }; library = {}; history = []; marks = {}; positions = {}; myLinks = {}; searches = [];
+  settings = { ...DEFAULT_SETTINGS }; library = {}; history = []; marks = {}; positions = {}; myLinks = {}; searches = []; prefs = {};
   applySettings();
   emit('import', null);
 }

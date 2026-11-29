@@ -7,6 +7,7 @@ import { card, rail, fromAnime, titleOf, fmtFormat, fmtStatus, toast, skelRail, 
 import { getEntry, saveEntry, getMarks, toggleMark, setMarks, lastHistory, subscribe, getSettings, statusLabel, STATUSES } from '../store.js';
 import { episodeCount, episodeLinkMap, infoLinks } from '../sources.js';
 import { mountSeasonPicker } from '../ui/seasons.js';
+import { freeStreamRail, freeStreamFootnote } from '../ui/freeStreams.js';
 
 export default async function anime(ctx) {
   const id = ctx.params.id;
@@ -78,6 +79,9 @@ export default async function anime(ctx) {
                 ${count > 1 ? html`<div class="row"><button class="btn sm" data-markall>${icon('check')} Mark all watched</button></div>` : ''}</div>
               ${count ? episodeGrid(id, count, epLinks, marks, resumeEp, item) : ''}
             </section>
+
+            ${m.isAdult ? '' : html`${freeStreamRail(item.title)}
+              ${freeStreamFootnote(item.title)}`}
 
             ${m.characters?.edges?.length ? html`<section class="section"><div class="section-head"><h2>Characters</h2></div>
               <div class="chars">${m.characters.edges.map((e) => html`<div class="char"><img loading="lazy" src="${e.node.image?.large || PLACEHOLDER}" alt="" referrerpolicy="no-referrer">

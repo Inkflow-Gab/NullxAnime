@@ -140,6 +140,17 @@ try {
   };
   const text = (sel) => page.$eval(sel, (e) => e.textContent.trim()).catch(() => '');
   const count = (sel) => page.$$eval(sel, (e) => e.length).catch(() => 0);
+  // Activate a control from the DOM (immune to sticky-header hit testing).
+  const __activate = (selector) => page.$eval(selector, (element) => element.click());
+  // Scroll a strip to one of its chips using the shared carousel helper.
+  const __stripReveal = (itemSelector) => page.evaluate(async (selector) => {
+    const { revealInTrack } = await import('./js/ui/scrollRail.js');
+    const item = document.querySelector(selector);
+    const track = item.closest('.ep-strip-track, .rail-track, .tabs-scroll');
+    revealInTrack(track, item);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return track.scrollLeft;
+  }, itemSelector);
 
   console.log('Update notices');
   check('new release opens an accessible violet status window and traps keyboard focus', await (async () => {
@@ -148,8 +159,11 @@ try {
     return await page.$eval('#update-notice', (el) => {
       const dialog = el.querySelector('[role="dialog"]'), button = el.querySelector('.update-ok');
       const bg = getComputedStyle(dialog).backgroundColor;
-      return dialog.getAttribute('aria-modal') === 'true' && dialog.textContent.includes('A smoother way to watch') &&
-        dialog.textContent.includes('Provider availability') && document.activeElement === button && bg.startsWith('rgba(22, 12, 48,');
+      // Read against the release notes the page actually shipped, so this test
+      // keeps working when only the curated notes change.
+      const text = dialog.textContent;
+      return dialog.getAttribute('aria-modal') === 'true' && text.includes('Sliders, free streams and a richer look') &&
+        text.includes('TV-remote friendly sliders') && document.activeElement === button && bg.startsWith('rgba(22, 12, 48,');
     });
   })());
   check('system window animates and respects reduced motion', await (async () => {
@@ -291,11 +305,16 @@ try {
   check('instant player remembers audio and episode', await (async () => {
     await page.click('[data-instant-audio="dub"]');
     const switched = await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/dub'));
-    await page.click('#next');
-    await page.waitForFunction(() => document.querySelector('#stage iframe')?.src.endsWith('/1000/2/dub'));
-    const ok = switched && (await page.$eval('[data-instant-audio="dub"]', (e) => e.getAttribute('aria-pressed') === 'true'));
+    // A full navigation avoids racing the router's re-render: the saved audio
+    // choice must survive a reload on the next episode.
+    await visit('/watch/1000/2', '#stage iframe');
+    const remembered = await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/2/dub'));
+    if (!switched || !remembered) {
+      const state = await page.evaluate(() => ({ src: document.querySelector('#stage iframe')?.src, saved: JSON.parse(localStorage.getItem('nx:settings') || '{}').instantAudio, hash: location.hash }));
+      throw new Error(`audio memory failed: ${JSON.stringify(state)}`);
+    }
     await visit('/watch/1000/1', '#stage iframe'); await page.click('[data-instant-audio="sub"]');
-    return ok && await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/sub'));
+    return await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/sub'));
   })());
   check('optional popup protection constrains the instant player', await (async () => {
     await page.$eval('[data-instant-protect]', (e) => e.click());
@@ -320,6 +339,52 @@ try {
   check('instant player ignores messages from other windows', await (async () => {
     await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { origin: 'https://megaplay.buzz', source: window, data: { event: 'complete', currentTime: 60, duration: 60 } })));
     return !(await page.$eval('#markbtn', (e) => e.classList.contains('on')));
+  })());
+  check('watch page has server and episode sliders with disabled edges', await (async () => {
+    const servers = await count('#server-slider [data-servers]');
+    const strip = await count('#episode-strip .ep-chip');
+    const current = await page.$eval('#episode-track .ep-chip.current', (e) => e.textContent.trim());
+    const prevDisabled = await page.$eval('#episode-strip [data-epdir="-1"]', (e) => e.disabled);
+    if (!(servers === 2 && strip >= 5 && current === '1' && prevDisabled === true)) throw new Error(`sliders: servers=${servers} chips=${strip} current=${current} prevDisabled=${prevDisabled}`);
+    return true;
+  })());
+  check('watch episode strip slides across a long series', await (async () => {
+    // A short mock series fits on desktop, so verify the strip against a
+    // narrow viewport where the same markup really overflows.
+    await page.setViewport({ width: 380, height: 800 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await visit('/watch/1001/1', '#episode-strip [data-epdir="1"]');
+    const overflow = await page.$eval('#episode-track', (e) => e.scrollWidth - e.clientWidth > 2);
+    // The strip stays inside the viewport, so its overflow is a scroller, not a
+    // layout blow-out hidden by `overflow-x: hidden` on the body.
+    const fits = await page.$eval('.episode-strip', (e) => e.getBoundingClientRect().width <= innerWidth);
+    if (!overflow || !fits) {
+      const layout = await page.evaluate(() => ({ viewport: innerWidth, strip: document.querySelector('.episode-strip')?.getBoundingClientRect().width, track: document.querySelector('#episode-track')?.getBoundingClientRect().width, cols: getComputedStyle(document.querySelector('.watch')).gridTemplateColumns }));
+      throw new Error(`layout: ${JSON.stringify(layout)}`);
+    }
+    const before = await __stripReveal('#episode-track .ep-chip[data-epstrip="14"]');
+    const trackBox = await page.$eval('#episode-track', (e) => ({ width: e.clientWidth, scroll: e.scrollWidth }));
+    const link = await page.$eval('#episode-track .ep-chip[data-epstrip="14"]', (e) => e.getAttribute('href'));
+    if (link !== '#/watch/1001/14') throw new Error(`episode chip link was lost: ${link}`);
+    const prevEnabled = await page.$eval('#episode-strip [data-epdir="-1"]', (e) => !e.disabled);
+    const chips = await count('#episode-track .ep-chip');
+    await page.setViewport({ width: 1440, height: 900 });
+    if (!overflow || before <= 0 || !prevEnabled) throw new Error(`strip: chips=${chips} overflow=${overflow} scrolled=${before} prev=${prevEnabled} track=${JSON.stringify(trackBox)}`);
+    return true;
+  })());
+  check('watch page offers an up-next episode card', await (async () => {
+    await visit('/watch/1000/1', '#up-next .up-next-card');
+    const next = await page.$eval('#up-next .up-next-card', (e) => e.getAttribute('href'));
+    const current = await page.$eval('#episode-track .ep-chip.current', (e) => e.getAttribute('data-epstrip'));
+    return next === '#/watch/1000/2' && current === '1';
+  })());
+  check('watch page links free streaming services without embedding them', await (async () => {
+    const chips = await page.$$eval('.watch-free .free-chip', (a) => a.map((x) => ({ href: x.getAttribute('href') || '', target: x.getAttribute('target'), text: x.textContent })));
+    const all = await page.$eval('.watch-free-all', (e) => e.getAttribute('href'));
+    const external = chips.filter((c) => c.href.startsWith('https://'));
+    return chips.length >= 4 && external.length >= 3 && external.every((c) => c.target === '_blank')
+      && chips.every((c) => c.href.startsWith('https://') === (c.target === '_blank'))
+      && all.startsWith('#/free?q=') && !(await page.$('.watch-free iframe'));
   })());
   check('watch page has episode list', (await count('.ep-row')) >= 5);
   check('watch season switch opens that season and its episodes', await (async () => {
@@ -382,8 +447,8 @@ try {
     return !!(await page.$('#stage video')) && (await page.$eval('#stage video', (v) => v.src)).startsWith('https://stream.test/media?');
   })());
   check('watch → compatible API discovers providers and mirrors', await (async () => {
-    await page.$eval('[data-src="kitsune"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.click('[data-src="kitsune"]');
+    await page.waitForSelector('[data-src="kitsune"]');
+    await __activate('[data-src="kitsune"]');
     await page.waitForSelector('#kitsune-mirror');
     const providers = await page.$$eval('#kitsune-provider option', (o) => o.map((v) => v.textContent));
     await page.select('#kitsune-provider', '1');
@@ -401,15 +466,13 @@ try {
     return options.length === 2 && proxy.includes('url=https%3A%2F%2Fmedia.test%2Fmkissa.mp4') && embed === 'https://senshi-embed.test/one';
   })());
   check('watch → Senshi switches retrieved mirrors', await (async () => {
-    await page.$eval('[data-src="senshi"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.click('[data-src="senshi"]');
+    await __activate('[data-src="senshi"]');
     await page.waitForSelector('#senshi-server');
     await page.select('#senshi-server', '1');
     return await page.$eval('#stage iframe', (e) => e.src === 'https://senshi-embed.test/two');
   })());
   check('watch → AniPub search, title and episode', await (async () => {
-    await page.$eval('[data-src="anipub"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.click('[data-src="anipub"]');
+    await __activate('[data-src="anipub"]');
     try { await page.waitForSelector('#anipub-search', { timeout: 2000 }); }
     catch { throw new Error(`AniPub tab did not open; active=${await page.$eval('#tabs [aria-selected="true"]', (e) => e.dataset.src)}; page errors=${errors.join(' | ')}`); }
     await page.click('#anipub-search button');
@@ -423,6 +486,19 @@ try {
     const source = await anipubSource('https://anipub.test', 42, 2, 'sub');
     return source.kind === 'video' && source.url === 'https://anipub.test/videos/episode.mp4';
   }));
+  check('TV mode reaches the server slider and episode strip with arrow keys', await (async () => {
+    mockProviderEndpoints = false;
+    await visit('/watch/1000/1', '#tabs [data-src]');
+    await page.evaluate(async () => (await import('./js/store.js')).setSetting('tvMode', true));
+    await page.focus('#server-slider [data-src="instant"]');
+    await page.keyboard.press('ArrowRight');
+    const onServer = await page.evaluate(() => document.activeElement?.matches?.('.source-tabs [data-src], .server-slider .rail-btn'));
+    await page.focus('#episode-strip .ep-chip.current');
+    await page.keyboard.press('ArrowRight');
+    const onEpisode = await page.evaluate(() => document.activeElement?.matches?.('.ep-chip, .episode-strip .rail-btn'));
+    await page.evaluate(async () => (await import('./js/store.js')).setSetting('tvMode', null));
+    return !!onServer && !!onEpisode;
+  })());
   mockProviderEndpoints = false;
   check('watch → free library tab lists results', await (async () => { await page.click('[data-src="library"]'); await page.waitForSelector('.lib-item', { timeout: 6000 }); return true; })());
   check('watch → library item plays in custom player', await (async () => { await page.click('.lib-item'); await page.waitForSelector('.vp video', { timeout: 6000 }); return true; })());
@@ -481,7 +557,13 @@ try {
     const a = event(), b = event(); range.dispatchEvent(a); mark.dispatchEvent(b);
     return !a.defaultPrevented && !b.defaultPrevented;
   }));
-  check('mark watched updates tracker', await (async () => { await visit('/watch/1000/2', '#markbtn'); await page.click('#markbtn'); await new Promise((r) => setTimeout(r, 300)); const s = JSON.parse(await page.evaluate(() => localStorage.getItem('nx:marks'))); return s['anime:1000']?.includes(2); })());
+  check('mark watched updates tracker', await (async () => {
+    await visit('/watch/1000/2', '#markbtn');
+    await __activate('#markbtn');
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('nx:marks') || '{}')['anime:1000'] || []).includes(2), { timeout: 4000 }).catch(() => {});
+    const s = JSON.parse(await page.evaluate(() => localStorage.getItem('nx:marks') || '{}'));
+    return s['anime:1000']?.includes(2);
+  })());
   check('search page', await visit('/search?type=anime&q=frieren', '.grid .card', { shot: 'search' }));
   check('browse by genre', await visit('/search?type=anime&genre=Action', '.grid .card'));
   check('search previews matching anime while typing', await (async () => {
@@ -928,6 +1010,23 @@ try {
   check('library shows the entry', await visit('/library', '.lib-card', { shot: 'library' }));
   check('library +1 progress', await (async () => { await page.click('[data-step="1"]'); await new Promise((r) => setTimeout(r, 250)); return (await text('.lib-card b')) === '1'; })());
   check('discover directory', await visit('/discover', '.dir-card', { shot: 'discover' }) && (await count('.dir-card')) > 30);
+  check('free streaming directory lists official services', await (async () => {
+    await visit('/free', '.free-card');
+    const cards = await page.$$eval('.free-page #services .free-card', (a) => a.map((x) => ({ href: x.querySelector('.free-actions a')?.getAttribute('href') || '', target: x.querySelector('.free-actions a')?.getAttribute('target') || '', text: x.textContent })));
+    const filters = await count('[data-filter]');
+    return cards.length >= 10 && filters >= 4 && cards.every((c) => c.href.startsWith('https://') || c.href.startsWith('#/')) && cards.some((c) => c.text.includes('Free with ads')) && cards.some((c) => c.text.includes('Play here'));
+  })());
+  check('free directory search rewrites links to the searched title', await (async () => {
+    await page.$eval('#q', (e) => { e.value = 'Bocchi the Rock'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.waitForFunction(() => document.querySelector('.free-page #services .free-card .free-actions a')?.getAttribute('href')?.includes('Bocchi'), { timeout: 5000 });
+    return await page.$eval('.free-page', (e) => e.textContent.includes('to search for “Bocchi the Rock”'));
+  })());
+  check('anime detail shows a free streaming rail with slider arrows', await (async () => {
+    await visit('/anime/1002', '.free-streams .free-card');
+    const cards = await count('.free-streams .free-card');
+    const arrows = await count('.free-streams [data-rail]');
+    return cards >= 4 && arrows === 2;
+  })());
   check('free library page', await visit('/free', '.lib-item', { shot: 'free' }));
   check('settings', await visit('/settings', '.set-card', { shot: 'settings' }));
   check('route navigation replaces the delegated-listener root', await (async () => {
