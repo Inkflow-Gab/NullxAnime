@@ -1,6 +1,6 @@
 // Watch page — episode players and configured third-party providers.
 
-import { html, render, $, $$, on, esc, hostOf, safeUrl, clamp, debounce, titleCase, copyText, fmtLocalDateTime, localTimeZone } from '../util.js';
+import { html, raw, render, $, $$, on, esc, hostOf, safeUrl, clamp, debounce, titleCase, copyText, fmtLocalDateTime, localTimeZone } from '../util.js';
 import { PROVIDER_ENDPOINTS } from '../config.js';
 import { icon } from '../ui/icons.js';
 import { mediaDetail } from '../api/anilist.js';
@@ -13,6 +13,8 @@ import { episodeCount, episodeLinkMap } from '../sources.js';
 import { getSettings, setSetting, getMarks, toggleMark, getEntry, saveEntry, pushHistory, getPos, setPos, subscribe } from '../store.js';
 import { go } from '../router.js';
 import { mountSeasonPicker } from '../ui/seasons.js';
+import { freeStreamChips } from '../ui/freeStreams.js';
+import { revealInTrack, attachSlider, syncSlider as resyncSlider } from '../ui/scrollRail.js';
 
 export default async function watch(ctx) {
   const id = ctx.params.id;
@@ -81,7 +83,21 @@ export default async function watch(ctx) {
       <div class="watch-main">
         <div id="player-notice"></div><div class="stage-wrap"><div class="stage" id="stage"></div></div>
         ${m.isAdult ? html`<div class="notice adult-player-notice" role="status"><b>18+ in-page servers</b> · Playback and episode matching are not verified for this title. Try another server if one fails; video and ads come from third parties.</div>` : ''}
-        <div class="source-tabs tabs-scroll" id="tabs" role="tablist" aria-label="${m.isAdult ? 'Adult episode servers' : 'Episode servers'}"></div>
+        <div class="server-slider" id="server-slider">
+          <button class="rail-btn server-prev" type="button" data-servers="-1" aria-label="Previous servers" aria-controls="tabs">${icon('chevL')}</button>
+          <div class="source-tabs tabs-scroll" id="tabs" role="tablist" aria-label="${m.isAdult ? 'Adult episode servers' : 'Episode servers'}"></div>
+          <button class="rail-btn server-next" type="button" data-servers="1" aria-label="More servers" aria-controls="tabs">${icon('chevR')}</button>
+        </div>
+        ${count > 1 ? html`<div class="episode-strip" id="episode-strip">
+          <button class="rail-btn strip-prev" type="button" data-epdir="-1" aria-label="Earlier episodes" aria-controls="episode-track">${icon('chevL')}</button>
+          <div class="ep-strip-track" id="episode-track" tabindex="-1" aria-label="Episodes">
+            ${Array.from({ length: Math.min(count, 1000) }, (_, i) => {
+              const n = i + 1;
+              return html`<a class="ep-chip ${n === ep ? 'current' : ''}" href="#/watch/${id}/${n}" data-epstrip="${n}" ${n === ep ? raw('aria-current="page"') : raw('aria-current="false"')} aria-label="Episode ${n}${epLinks.get(n)?.name ? `: ${epLinks.get(n).name}` : ''}" title="${epLinks.get(n)?.name || `Episode ${n}`}"><span>${n}</span></a>`;
+            })}
+          </div>
+          <button class="rail-btn strip-next" type="button" data-epdir="1" aria-label="Later episodes" aria-controls="episode-track">${icon('chevR')}</button>
+        </div>` : ''}
         <div class="watch-bar">
           <div class="watch-title"><h1>${item.title}</h1><div class="muted">${epLabel}${epInfo?.name ? ` — ${epInfo.name}` : ''}</div></div>
           <div class="row">
@@ -92,7 +108,20 @@ export default async function watch(ctx) {
         </div>
         <div id="panel"></div>
         <details class="tv-playback-help" id="tv-playback-help"><summary>TV playback help</summary><p>Use the remote to focus the player, then press OK or Play. If you see subtitles but no picture, try another server or a lower quality inside its player. Older TVs may not support the stream’s video format. Embedded players are controlled by their providers, so TV playback cannot be guaranteed.</p><p>For the built-in player, focus the video and press OK to play or pause; left and right seek. With native TV controls, press Back to return to app controls. TV mode is available in Settings.</p><div id="tv-playback-capabilities"></div></details>
+        ${ep < count ? html`<div class="up-next" id="up-next">
+          <span class="up-next-label">${icon('skipN')} Up next</span>
+          <a class="up-next-card" href="#/watch/${id}/${ep + 1}">
+            <span class="up-next-thumb"><img loading="lazy" referrerpolicy="no-referrer" src="${epLinks.get(ep + 1)?.thumbnail || item.banner || item.cover || PLACEHOLDER}" alt=""><i>${icon('play')}</i></span>
+            <span class="up-next-copy"><b>Episode ${ep + 1}</b><small>${epLinks.get(ep + 1)?.name || item.title}</small></span>
+          </a>
+          <a class="btn sm primary" href="#/watch/${id}/${ep + 1}">Play ${icon('chevR')}</a>
+        </div>` : ''}
         <label class="row switch-row"><span class="switch"><input type="checkbox" id="autonext" ${getSettings().autoNext ? 'checked' : ''}><i></i></span><span>Auto-play the next episode when a video finishes</span></label>
+        ${!m.isAdult ? html`<div class="watch-free glass">
+          <div><b>${icon('gift')} Can’t find this episode here?</b><p class="muted">These official services stream anime free (with ads, a library card or an official upload). Region limits apply.</p></div>
+          ${freeStreamChips(item.title, 6)}
+          <a class="btn sm ghost watch-free-all" href="#/free?q=${encodeURIComponent(item.title)}">${icon('gift')} All free sources</a>
+        </div>` : ''}
       </div>
       <aside class="watch-side glass">
         <div id="watch-seasons"></div>
@@ -132,7 +161,26 @@ export default async function watch(ctx) {
   paintEpisodes();
   $('#eplist .current')?.scrollIntoView({ block: 'center' });
 
-  const paintTabs = () => render($('#tabs'), tabs.map((t) => html`<button role="tab" aria-selected="${t.id === active.id ? 'true' : 'false'}" tabindex="${t.id === active.id ? '0' : '-1'}" class="chip ${t.id === active.id ? 'active' : ''}" data-src="${t.id}" title="${t.note || ''}">${icon('film')} ${t.label}</button>`));
+  const paintTabs = () => {
+    render($('#tabs'), tabs.map((t) => html`<button role="tab" aria-selected="${t.id === active.id ? 'true' : 'false'}" tabindex="${t.id === active.id ? '0' : '-1'}" class="chip ${t.id === active.id ? 'active' : ''}" data-src="${t.id}" title="${t.note || ''}">${icon('film')} ${t.label}</button>`));
+    syncSlider();
+    // Keep the selected server visible when the list scrolls or a page reloads.
+    revealInTrack($('#tabs'), $(`[data-src="${active.id}"]`, ctx.el));
+  };
+
+  /* Both sliders share one behaviour: page-sized moves and honest arrows. */
+  const serverTrack = $('#tabs');
+  const serverPrev = $('#server-slider [data-servers="-1"]');
+  const serverNext = $('#server-slider [data-servers="1"]');
+  attachSlider(serverTrack, serverPrev, serverNext);
+  const stripTrack = $('#episode-track');
+  if (stripTrack) attachSlider(stripTrack, $('#episode-strip [data-epdir="-1"]'), $('#episode-strip [data-epdir="1"]'));
+  const syncSlider = () => resyncSlider(serverTrack);
+  const syncStrip = () => resyncSlider(stripTrack);
+  window.addEventListener('resize', () => { syncSlider(); syncStrip(); }, { passive: true });
+  ctx.cleanup(() => { serverTrack.dispatchEvent(new Event('nx:dispose-slider')); stripTrack?.dispatchEvent(new Event('nx:dispose-slider')); });
+  // Show the current episode in the strip without yanking the whole page.
+  revealInTrack(stripTrack, stripTrack?.querySelector('.current'));
 
   /* ---------- progress / completion ---------- */
   const markWatched = (force) => {
@@ -524,7 +572,11 @@ export default async function watch(ctx) {
     const index = tabs.findIndex((tab) => tab.id === active.id);
     const next = e.key === 'ArrowRight' ? (index + 1) % tabs.length : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
     if (next < 0) return;
-    e.preventDefault(); select(tabs[next]); const button = $(`[data-src="${tabs[next].id}"]`, ctx.el); button?.focus({ preventScroll: true }); button?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    e.preventDefault(); select(tabs[next]);
+    const button = $(`[data-src="${tabs[next].id}"]`, ctx.el);
+    button?.focus({ preventScroll: true });
+    revealInTrack($('#tabs'), button);
+    setTimeout(syncSlider, 320);
   });
   $('#markbtn').addEventListener('click', () => { const on_ = toggleMark('anime', id, ep); if (on_) { const e = getEntry('anime', id); if (!e || ep > (e.progress || 0)) saveEntry('anime', id, { progress: ep, status: e?.status || 'current' }, { title: item.title, cover: item.cover, total: m.episodes, format: m.format, contentRating: item.contentRating }); } });
   $('#autonext').addEventListener('change', (e) => setSetting('autoNext', e.target.checked));

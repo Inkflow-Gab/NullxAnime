@@ -8,7 +8,7 @@ import { clearCache } from '../cache.js';
 import { LANGS } from '../api/mangadex.js';
 import { exportMalXml } from './library.js';
 
-const ACCENTS = [['violet', '#8b5cf6'], ['rose', '#f43f5e'], ['cyan', '#06b6d4'], ['lime', '#84cc16'], ['amber', '#f59e0b'], ['sky', '#3b82f6']];
+const ACCENTS = [['violet', '#8b5cf6'], ['rose', '#f43f5e'], ['cyan', '#06b6d4'], ['lime', '#84cc16'], ['amber', '#f59e0b'], ['sky', '#3b82f6'], ['emerald', '#10b981'], ['crimson', '#e11d48']];
 
 export default async function settings(ctx) {
   ctx.setTitle('Settings');
@@ -20,7 +20,7 @@ export default async function settings(ctx) {
       <section class="glass set-card"><h2>Appearance</h2>
         <div class="set-row"><div><b>Theme</b><small>Dark, pure-black for OLED, or light.</small></div>
           <div class="seg">${['dark', 'oled', 'light'].map((t) => html`<button data-set="theme" data-v="${t}" class="${s.theme === t ? 'on' : ''}">${t === 'oled' ? 'OLED' : t[0].toUpperCase() + t.slice(1)}</button>`)}</div></div>
-        <div class="set-row"><div><b>Accent colour</b><small>Buttons, highlights and gradients.</small></div>
+        <div class="set-row"><div><b>Accent colour</b><small>Buttons, highlights and gradients. Covers every theme.</small></div>
           <div class="swatches">${ACCENTS.map(([n, c]) => html`<button data-set="accent" data-v="${n}" class="swatch ${s.accent === n ? 'on' : ''}" style="--c:${c}" aria-label="${n}"></button>`)}</div></div>
         <div class="set-row"><div><b>Anime titles</b><small>Which title to show first.</small></div>
           <div class="seg">${[['romaji', 'Romaji'], ['english', 'English'], ['native', 'Native']].map(([v, l]) => html`<button data-set="titleLang" data-v="${v}" class="${s.titleLang === v ? 'on' : ''}">${l}</button>`)}</div></div>

@@ -318,3 +318,68 @@ html[data-performance="on"] .update-changes li { animation: none; }
 @keyframes level-appear { from { opacity: 0; transform: translateY(-12px) scale(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .level-notice { animation: none; } }
 html.reduce-motion .level-notice, html[data-performance="on"] .level-notice { animation: none; }
+
+/* ==========================================================================
+   Theme depth pass
+   Softer cards, clearer rails and a shared arrow treatment. Additive only: the
+   tokens in base.css drive every colour, so light / OLED / each accent follow.
+   ========================================================================== */
+
+:where(.card) .poster { box-shadow: 0 8px 22px rgba(0, 0, 0, .38), inset 0 0 0 1px rgba(255, 255, 255, .05); }
+html[data-theme="light"] :where(.card) .poster { box-shadow: 0 8px 20px rgba(40, 30, 90, .16), inset 0 0 0 1px rgba(20, 20, 50, .06); }
+.card:hover .poster { box-shadow: 0 20px 44px rgba(0, 0, 0, .5), 0 0 0 1px rgba(var(--accent-rgb), .6), 0 0 32px rgba(var(--accent-rgb), .18); }
+
+.section-head h2 { letter-spacing: -.01em; }
+.section-head .sub { color: var(--muted); }
+
+/* Rails: arrows sit clear of the first/last card and fade in only on hover. */
+.rail-track { scroll-padding-inline: 8px; }
+.rail-btn {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-sm);
+  transition: opacity .22s var(--ease), transform .22s var(--ease), background .2s, box-shadow .2s;
+}
+.rail:hover .rail-btn, .rail:focus-within .rail-btn { opacity: 1; }
+.rail-btn:hover, .rail-btn:focus-visible { background: var(--accent); color: #fff; box-shadow: 0 8px 22px rgba(var(--accent-rgb), .45); }
+@media (hover: none) { .rail-btn { display: grid; opacity: .9; } }
+@media (hover: none) { .rail:not(:hover) .rail-btn { opacity: 1; } }
+
+/* Glass surfaces pick up a hairline gradient border instead of a flat outline. */
+.glass {
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(140deg, rgba(var(--accent-rgb), .34), rgba(255, 255, 255, .06) 45%, transparent) border-box;
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme="light"] .glass {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(140deg, rgba(var(--accent-rgb), .3), rgba(20, 20, 50, .08) 45%, transparent) border-box;
+}
+
+/* Primary buttons get a subtle sheen without a moving animation. */
+.btn.primary { background: var(--grad); box-shadow: 0 8px 24px rgba(var(--accent-rgb), .34), inset 0 1px 0 rgba(255, 255, 255, .26); }
+.btn.primary:hover { box-shadow: 0 12px 30px rgba(var(--accent-rgb), .46), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.btn:focus-visible { outline-offset: 3px; }
+.btn.ghost:focus-visible { border-color: var(--accent); }
+
+/* Focus rings stay visible on every surface, including TV mode gold rings. */
+.card a:focus-visible { border-radius: var(--radius); }
+
+/* Scrollbar thumb follows the accent, subtly. */
+* { scrollbar-color: color-mix(in srgb, var(--accent) 34%, var(--surface-3)) transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 30%, var(--surface-3)); background-clip: content-box; border: 2px solid transparent; }
+
+/* A gentle page transition, skipped when motion is reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  .section { animation: section-rise .5s var(--ease-out) both; }
+  @keyframes section-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+}
+html.reduce-motion .section { animation: none; }
+
+/* Common component: small pill tags used by the new panels. */
+.pill-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); }
+.pill-tag svg { width: 13px; height: 13px; }
+.pill-tag.accent { color: #fff; background: var(--grad); border-color: transparent; }

@@ -11,18 +11,32 @@ A sleek, fast **anime + manga** hub. No account required and no ads added by Nul
 | Area | What you get |
 | --- | --- |
 | **Anime** | Hero carousel, a **Top 10 ranking** right under it (trending / most popular / top rated / this season), **New releases** (episodes that just aired, linking straight to the episode), **New series**, **Airing soon** and **Upcoming anime with premiere dates**, plus airing / seasonal / top-rated rails, full search + filters (genre, format, status, season, year, sort), detail pages with episodes, characters, relations, recommendations, tags, staff. Data: [AniList](https://anilist.co). |
-| **Watch** | No-setup Instant play, Aniweeb, SupaPlay, AniEmbed and Movies Nexus episode-player embeds, with audio and server choices. The public-domain / CC [Internet Archive](https://archive.org) library is also available. Providers control playback, ads and availability. |
+| **Watch** | No-setup Instant play, Aniweeb, SupaPlay, AniEmbed and Movies Nexus episode-player embeds, with audio and server choices. Servers slide left/right with dedicated arrows and the episode strip jumps across a series; an **up next** card previews the following episode. A compact **free sources** panel links official services. The public-domain / CC [Internet Archive](https://archive.org) library is also available. Providers control playback, ads and availability. |
+| **Free streaming** | A searchable directory of legal free places to watch: ad-supported streamers (Crunchyroll's free rotation, Tubi, Pluto TV, Roku Channel, Plex, RetroCrush, Bilibili, iQIYI), official studio/distributor YouTube channels (Muse Asia, Ani-One Asia, AnimeLog), library-card services (Kanopy, hoopla) and the Internet Archive. Filter by how it stays free, search every source for a title, and find the same strip on anime detail pages, the watch page and empty search results. NullxAnime never proxies or embeds these catalogues. |
 | **Manga** | MangaDex search and reader plus separate Asura, Vortex, Hivetoons and Omega Scans catalogues and vertical readers. MangaDex manga, manhwa and manhua include safe/suggestive ratings by default; adult-rated titles require local 18+ opt-in. Omega is an 18+ source and is hidden until opt-in; source catalogues are separate from MangaDex. |
 | **Tracker** | One list for anime + manga: status, progress, score, history, stats, JSON backup/restore, MyAnimeList/AniList XML export. Lives in `localStorage`. |
 | **Schedule** | Per-day airing calendar in your timezone, "only my list" filter. |
 | **Discover** | Curated directory of trackers, schedules, official sources and tools (derived from [awesome-anime-sources](https://github.com/anshumanv/awesome-anime-sources), legal sources only). |
-| **Polish** | Command-palette search (`/` or `Ctrl+K`), dark / OLED / light themes, 6 accents, installable PWA + offline shell, mobile tab bar, keyboard shortcuts (`?`), optional TV mode with arrow-key navigation. |
+| **Polish** | Command-palette search (`/` or `Ctrl+K`), dark / OLED / light themes, 8 accents, layered glass surfaces, installable PWA + offline shell, mobile tab bar, remembered browse filters, keyboard shortcuts (`?`), optional TV mode with arrow-key navigation across carousels, servers and episodes. |
 
 ## Community streaming
 
 The watch page starts with **Instant play**, a direct episode embed using the same fallback endpoint as Kitsune. **Aniweeb** offers a separate episode-player embed with two numbered servers; SupaPlay, AniEmbed and Movies Nexus provide additional sandboxed episode players. CI observed sample SupaPlay video progress; AniEmbed and Movies Nexus are experimental because no playback was observed in the sample. No server URL is required, but the provider may be unavailable, block embedding or lack a particular episode. The site also includes an AnimeGG adapter based on [Kitsune](https://github.com/Dovakiin0/Kitsune), but it is hidden until the site maintainer deploys and configures the worker. Viewers are not asked for a server URL.
 
 The [AniPub](https://github.com/AnimePub/AniPub) adapter extracts a video or iframe source rather than embedding its full site. Its tab is hidden until the maintainer configures a working deployment and database; CORS and host restrictions can prevent playback.
+
+## Free and official streaming
+
+`#/free` collects the legal places a title can be watched without a subscription, and the same list appears on every anime detail page and under the watch page's player. Sources fall into four groups:
+
+| Group | Examples | Notes |
+| --- | --- | --- |
+| Free with ads | Crunchyroll free rotation, Tubi, Pluto TV, The Roku Channel, Plex, RetroCrush, Bilibili, iQIYI | Free tier; some content is paid, an account may be required. |
+| Official uploads | Muse Asia, Ani-One Asia, AnimeLog (YouTube) | Uploaded by rights holders or licensed distributors; region-locked. |
+| Library card | Kanopy, hoopla | Free with a participating library card. |
+| Open video | Internet Archive | Public-domain / Creative-Commons video, playable in the built-in player. |
+
+The directory only builds search links — nothing is embedded, scraped or proxied, and NullxAnime does not host any video. Region availability, catalogue changes and in-service ads are controlled by each provider. Edit `js/data/freeStreams.js` to add or reorder services; `js/ui/freeStreams.js` renders the shared strip and `tests/free.mjs` checks the data and carousel helpers.
 
 Both integrations depend on third-party services and were not tested against live providers in this environment. See [docs/PROVIDERS.md](docs/PROVIDERS.md) for deployment, licensing, and limitations.
 
@@ -49,6 +63,9 @@ js/router.js          hash router (lazy page modules)
 js/store.js           settings, library, history, backups (localStorage)
 js/api/               AniList · MangaDex · scan-source · archive clients
 js/sources.js         episode metadata and external information-link helpers
+js/data/freeStreams.js legal free streaming directory (data only)
+js/ui/freeStreams.js  shared “Where to watch free” strip and chips
+js/ui/scrollRail.js   carousel/slider behaviour shared by rails and watch page
 js/player.js          custom video player (MP4/WebM/HLS)
 js/pages/             one module per route
 js/ui/                icons, cards/rails/toasts/popovers, search palette

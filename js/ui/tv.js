@@ -1,6 +1,8 @@
 // Optional spatial navigation for keyboard-like TV remotes.
-const SELECTOR = 'a[href], iframe[title], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
-const EXCLUDED = 'input, select, textarea, [contenteditable="true"], [role="tablist"], .vp, .reader, .scrim, .popover';
+const SELECTOR = 'a[href], iframe[title], button:not(:disabled), [role="tab"]:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+// Server tabs, episode strips and carousels are intentionally reachable so a remote
+// can move between servers and episodes with the arrow keys.
+const EXCLUDED = 'input, select, textarea, [contenteditable="true"], input[type="range"], .vp, .reader, .scrim, .popover';
 const DIRECTIONS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 /** Choose a forward candidate, favoring the same row or column. */

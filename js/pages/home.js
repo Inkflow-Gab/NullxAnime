@@ -48,7 +48,7 @@ function quickLinks() {
     ['flame', 'Recent episodes', 'Browse newest to oldest', '#/releases'],
     ['calendar', 'Airing schedule', 'Never miss an episode', '#/schedule'],
     ['library', 'My list', 'Track what you watch', '#/library'],
-    ['film', 'Free & open library', 'Legal, public-domain video', '#/free'],
+    ['gift', 'Free streaming', 'Official free sources & open video', '#/free'],
     ['book', 'Switch to manga', 'Read thousands of titles', '#/manga'],
   ];
   return html`<div class="quick-tiles">${tiles.map(([ic, t, s, href]) => html`<a class="tile" href="${href}"><span class="tile-ic">${icon(ic)}</span><span><b>${t}</b><small>${s}</small></span></a>`)}</div>`;

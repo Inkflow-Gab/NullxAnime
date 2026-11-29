@@ -63,6 +63,12 @@ const P = {
   more: '<path d="M5 12h.1M12 12h.1M19 12h.1"/>',
   film: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  globe2: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9.5h17M3.5 14.5h17"/><path d="M12 3c-2.4 2.6-2.4 15.4 0 18M12 3c2.4 2.6 2.4 15.4 0 18"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M4.5 12v8.5h15V12M12 8v12.5"/><path d="M12 8S10.5 3.5 8 3.5A2.2 2.2 0 0 0 8 8zM12 8s1.5-4.5 4-4.5A2.2 2.2 0 0 1 16 8z"/>',
+  sparkle: '<path d="M12 3.5 13.7 9 19 10.7 13.7 12.4 12 18l-1.7-5.6L5 10.7 10.3 9z"/><path d="M19 4v2.5M17.75 5.25h2.5"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.1M7 16.5h.1"/>',
+  gauge: '<path d="M12 21a9 9 0 1 1 9-9"/><path d="M12 12l4-3.5"/><path d="M3.5 17.5h17"/>',
+  tag2: '<path d="M20.5 12.5 12 21l-9-9V3h9z"/><path d="M7.5 7.5h.1"/>',
 };
 
 export function icon(name, cls = '') {

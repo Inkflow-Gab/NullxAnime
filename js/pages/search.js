@@ -8,6 +8,8 @@ import { listManga, tagList } from '../api/mangadex.js';
 import { card, fromAnime, fromManga, skelGrid, errorBox, emptyBox, PLACEHOLDER } from '../ui/components.js';
 import { pushSearch, getSettings } from '../store.js';
 import { go } from '../router.js';
+import { headlineFreeLinks } from '../data/freeStreams.js';
+import { setSetting, getPref, setPref } from '../store.js';
 
 const ANIME_SORT = [['', 'Best match / popular'], ['TRENDING_DESC', 'Trending'], ['POPULARITY_DESC', 'Most popular'], ['SCORE_DESC', 'Top rated'], ['START_DATE_DESC', 'Newest'], ['START_DATE', 'Starting soonest'], ['FAVOURITES_DESC', 'Most favourited'], ['TITLE_ROMAJI', 'Title A–Z']];
 const FORMATS = [['', 'Any format'], ['TV', 'TV'], ['MOVIE', 'Movie'], ['OVA', 'OVA'], ['ONA', 'ONA'], ['SPECIAL', 'Special'], ['TV_SHORT', 'TV short']];
@@ -22,9 +24,18 @@ const MD_ORDER = { popular: { followedCount: 'desc' }, latest: { latestUploadedC
 const opts = (list, val) => list.map(([v, l]) => html`<option value="${v}" ${String(val || '') === v ? 'selected' : ''}>${l}</option>`);
 
 export default async function search(ctx) {
+  // A bare visit (no filters in the URL) keeps the viewer's last sort/type, so
+  // coming back from a title does not reset their browse choices.
   const q = ctx.query;
-  const type = q.type === 'manga' ? 'manga' : 'anime';
+  const type = q.type === 'manga' ? 'manga' : q.type === 'anime' ? 'anime' : (getPref('browseType', 'anime') === 'manga' ? 'manga' : 'anime');
   const text = (q.q || '').trim();
+  const hasFilters = ['genre', 'tag', 'format', 'status', 'season', 'year', 'sort', 'origin', 'demo', 'rating'].some((key) => q[key]);
+  if (!q.sort && !hasFilters && !text && !q.type) {
+    const remembered = getPref(`browseSort:${type}`, '');
+    if (remembered) q.sort = remembered;
+  }
+  setPref('browseType', type);
+  if (q.sort) setPref(`browseSort:${type}`, q.sort);
   ctx.setTitle(text ? `Search: ${text}` : type === 'anime' ? 'Browse anime' : 'Browse manga');
   if (text) pushSearch(text);
 
@@ -120,7 +131,12 @@ export default async function search(ctx) {
       if (!ctx.alive()) return;
       total = r.total; shown += r.items.length;
       if (first) {
-        if (!r.items.length) { render(results, emptyBox('search', 'No results', 'Try different keywords or loosen the filters.', html`<a class="btn primary" href="#/search?type=${type}">Reset filters</a>`)); more.hidden = true; return; }
+        if (!r.items.length) {
+          const free = type === 'anime' && text ? headlineFreeLinks(text) : [];
+          render(results, html`${emptyBox('search', 'No results', 'Try different keywords or loosen the filters.', html`<a class="btn primary" href="#/search?type=${type}">Reset filters</a>`)}
+            ${free.length ? html`<div class="search-free glass"><div><b>${icon('gift')} Looking for a free stream of “${text}”?</b><p class="muted">These official services stream anime free. Region limits and ads are controlled by each service.</p></div><div class="free-chips">${free.map((l) => html`<a class="chip free-chip" href="${l.url}" target="_blank" rel="noopener noreferrer" style="--svc:${l.color}">${l.label}${icon('ext')}</a>`)}</div><a class="btn sm" href="#/free?q=${encodeURIComponent(text)}">All free sources</a></div>` : ''}`);
+          more.hidden = true; return;
+        }
         render(results, html`<div class="browse-head"><div class="muted">${total ? `${total.toLocaleString()} results` : 'Results'}</div>${layoutControls()}</div><div class="grid layout-grid ${layoutClass()}" id="grid">${r.items.map((i) => card(i))}</div>`);
       } else $('#grid').insertAdjacentHTML('beforeend', r.items.map((i) => card(i)).join(''));
       more.hidden = !r.hasNext;
