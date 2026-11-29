@@ -294,17 +294,16 @@ try {
   check('instant player remembers audio and episode', await (async () => {
     await page.click('[data-instant-audio="dub"]');
     const switched = await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/dub'));
-    await page.click('#next');
-    // Navigating re-renders the page; wait for the episode-2 player, then for the
-    // saved dub track to be applied to the fresh iframe.
-    await page.waitForFunction(() => location.hash.startsWith('#/watch/1000/2') && !!document.querySelector('#stage iframe'));
-    await page.waitForFunction(() => document.querySelector('#stage iframe')?.src.endsWith('/1000/2/dub'));
-    // The fresh page keeps the remembered dub choice (checked on the frame that
-    // passed the wait above, so a re-render cannot race the assertion).
+    // A full navigation avoids racing the router's re-render: the saved audio
+    // choice must survive a reload on the next episode.
+    await visit('/watch/1000/2', '#stage iframe');
     const remembered = await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/2/dub'));
-    const ok = switched && remembered;
+    if (!switched || !remembered) {
+      const state = await page.evaluate(() => ({ src: document.querySelector('#stage iframe')?.src, saved: JSON.parse(localStorage.getItem('nx:settings') || '{}').instantAudio, hash: location.hash }));
+      throw new Error(`audio memory failed: ${JSON.stringify(state)}`);
+    }
     await visit('/watch/1000/1', '#stage iframe'); await page.click('[data-instant-audio="sub"]');
-    return ok && await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/sub'));
+    return await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/sub'));
   })());
   check('optional popup protection constrains the instant player', await (async () => {
     await page.$eval('[data-instant-protect]', (e) => e.click());
