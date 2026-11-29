@@ -355,12 +355,13 @@ try {
     await visit('/watch/1001/1', '#episode-strip [data-epdir="1"]');
     const overflow = await page.$eval('#episode-track', (e) => e.scrollWidth - e.clientWidth > 2);
     const before = await __stripReveal('#episode-track .ep-chip[data-epstrip="14"]');
+    const trackBox = await page.$eval('#episode-track', (e) => ({ width: e.clientWidth, scroll: e.scrollWidth }));
     const link = await page.$eval('#episode-track .ep-chip[data-epstrip="14"]', (e) => e.getAttribute('href'));
     if (link !== '#/watch/1001/14') throw new Error(`episode chip link was lost: ${link}`);
     const prevEnabled = await page.$eval('#episode-strip [data-epdir="-1"]', (e) => !e.disabled);
     const chips = await count('#episode-track .ep-chip');
     await page.setViewport({ width: 1440, height: 900 });
-    if (!overflow || before <= 0 || !prevEnabled) throw new Error(`strip: chips=${chips} overflow=${overflow} scrolled=${before} prev=${prevEnabled}`);
+    if (!overflow || before <= 0 || !prevEnabled) throw new Error(`strip: chips=${chips} overflow=${overflow} scrolled=${before} prev=${prevEnabled} track=${JSON.stringify(trackBox)}`);
     return true;
   })());
   check('watch page offers an up-next episode card', await (async () => {

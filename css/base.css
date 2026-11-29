@@ -333,9 +333,11 @@ body:not(.has-hero) .topbar::after, .topbar:not(.on-hero)::after { opacity: 1; }
 /* Wider, calmer prose on large screens. */
 @media (min-width: 1600px) { :root { --maxw: 1560px; } }
 
-/* Container queries let rails reflow inside narrow panels (e.g. sidebars). */
-.rail { container-type: inline-size; }
+/* Container queries let rails reflow inside narrow panels (e.g. sidebars).
+   Only a bare `.rail` wrapper is a container: naming a class that also appears
+   inside `.section` would give every section lock-in-size containment. */
+.rail:not(.section) { container-type: inline-size; }
 @container (max-width: 420px) {
   .rail-track:not(.free-stream-track) { grid-auto-columns: 44% !important; gap: 10px !important; }
-  .rail > .rail-btn { display: none; }
+  .rail-btn { display: none; }
 }
