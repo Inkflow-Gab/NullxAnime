@@ -352,8 +352,13 @@ try {
     // A short mock series fits on desktop, so verify the strip against a
     // narrow viewport where the same markup really overflows.
     await page.setViewport({ width: 380, height: 800 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await visit('/watch/1001/1', '#episode-strip [data-epdir="1"]');
     const overflow = await page.$eval('#episode-track', (e) => e.scrollWidth - e.clientWidth > 2);
+    if (!overflow) {
+      const layout = await page.evaluate(() => ({ viewport: innerWidth, app: document.querySelector('.watch-page')?.getBoundingClientRect().width, strip: document.querySelector('.episode-strip')?.getBoundingClientRect().width, track: document.querySelector('#episode-track')?.getBoundingClientRect().width, cols: getComputedStyle(document.querySelector('.watch')).gridTemplateColumns }));
+      throw new Error(`layout: ${JSON.stringify(layout)}`);
+    }
     const before = await __stripReveal('#episode-track .ep-chip[data-epstrip="14"]');
     const trackBox = await page.$eval('#episode-track', (e) => ({ width: e.clientWidth, scroll: e.scrollWidth }));
     const link = await page.$eval('#episode-track .ep-chip[data-epstrip="14"]', (e) => e.getAttribute('href'));
