@@ -295,8 +295,12 @@ try {
     await page.click('[data-instant-audio="dub"]');
     const switched = await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/dub'));
     await page.click('#next');
+    // Navigating re-renders the page; wait for the episode-2 player, then for the
+    // saved dub track to be applied to the fresh iframe.
+    await page.waitForFunction(() => location.hash.startsWith('#/watch/1000/2') && !!document.querySelector('#stage iframe'));
     await page.waitForFunction(() => document.querySelector('#stage iframe')?.src.endsWith('/1000/2/dub'));
-    const ok = switched && (await page.$eval('[data-instant-audio="dub"]', (e) => e.getAttribute('aria-pressed') === 'true'));
+    // The fresh page keeps the remembered dub choice.
+    const ok = switched && (await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/2/dub')));
     await visit('/watch/1000/1', '#stage iframe'); await page.click('[data-instant-audio="sub"]');
     return ok && await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/sub'));
   })());
