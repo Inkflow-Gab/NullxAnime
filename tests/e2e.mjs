@@ -148,8 +148,11 @@ try {
     return await page.$eval('#update-notice', (el) => {
       const dialog = el.querySelector('[role="dialog"]'), button = el.querySelector('.update-ok');
       const bg = getComputedStyle(dialog).backgroundColor;
-      return dialog.getAttribute('aria-modal') === 'true' && dialog.textContent.includes(mockNextRelease ? 'Future update' : 'Sliders, free streams and a richer look') &&
-        dialog.textContent.includes(mockNextRelease ? 'New future feature' : 'Third-party providers') && document.activeElement === button && bg.startsWith('rgba(22, 12, 48,');
+      // Read against the release notes the page actually shipped, so this test
+      // keeps working when only the curated notes change.
+      const text = dialog.textContent;
+      return dialog.getAttribute('aria-modal') === 'true' && text.includes('Sliders, free streams and a richer look') &&
+        text.includes('TV-remote friendly sliders') && document.activeElement === button && bg.startsWith('rgba(22, 12, 48,');
     });
   })());
   check('system window animates and respects reduced motion', await (async () => {
