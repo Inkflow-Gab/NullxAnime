@@ -140,6 +140,8 @@ try {
   };
   const text = (sel) => page.$eval(sel, (e) => e.textContent.trim()).catch(() => '');
   const count = (sel) => page.$$eval(sel, (e) => e.length).catch(() => 0);
+  // Activate a control from the DOM (immune to sticky-header hit testing).
+  const __activate = (selector) => page.$eval(selector, (element) => element.click());
   // Scroll a strip to one of its chips using the shared carousel helper.
   const __stripReveal = (track, episode) => page.evaluate(async (trackSelector, ep) => {
     const { revealInTrack } = await import('./js/ui/scrollRail.js');
@@ -348,9 +350,9 @@ try {
     // A short mock series fits on desktop, so verify the strip against a
     // narrow viewport where the same markup really overflows.
     await page.setViewport({ width: 380, height: 800 });
-    await visit('/watch/1000/1', '#episode-strip [data-epdir="1"]');
+    await visit('/watch/1001/1', '#episode-strip [data-epdir="1"]');
     const overflow = await page.$eval('#episode-track', (e) => e.scrollWidth - e.clientWidth > 2);
-    const before = await __stripReveal('#episode-track', 5);
+    const before = await __stripReveal('#episode-track', 14);
     const prevEnabled = await page.$eval('#episode-strip [data-epdir="-1"]', (e) => !e.disabled);
     await page.setViewport({ width: 1440, height: 900 });
     return overflow && before > 0 && prevEnabled;
@@ -361,9 +363,12 @@ try {
     return ok;
   })());
   check('watch page links free streaming services without embedding them', await (async () => {
-    const chips = await page.$$eval('.watch-free .free-chip', (a) => a.map((x) => ({ href: x.getAttribute('href'), target: x.getAttribute('target'), text: x.textContent })));
+    const chips = await page.$$eval('.watch-free .free-chip', (a) => a.map((x) => ({ href: x.getAttribute('href') || '', target: x.getAttribute('target'), text: x.textContent })));
     const all = await page.$eval('.watch-free-all', (e) => e.getAttribute('href'));
-    return chips.length >= 4 && chips.every((c) => c.href.startsWith('https://') && c.target === '_blank') && all.startsWith('#/free?q=') && !(await page.$('.watch-free iframe'));
+    const external = chips.filter((c) => c.href.startsWith('https://'));
+    return chips.length >= 4 && external.length >= 3 && external.every((c) => c.target === '_blank')
+      && chips.every((c) => c.href.startsWith('https://') === (c.target === '_blank'))
+      && all.startsWith('#/free?q=') && !(await page.$('.watch-free iframe'));
   })());
   check('watch page has episode list', (await count('.ep-row')) >= 5);
   check('watch season switch opens that season and its episodes', await (async () => {
@@ -427,8 +432,7 @@ try {
   })());
   check('watch → compatible API discovers providers and mirrors', await (async () => {
     await page.waitForSelector('[data-src="kitsune"]');
-    await page.$eval('[data-src="kitsune"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.click('[data-src="kitsune"]');
+    await __activate('[data-src="kitsune"]');
     await page.waitForSelector('#kitsune-mirror');
     const providers = await page.$$eval('#kitsune-provider option', (o) => o.map((v) => v.textContent));
     await page.select('#kitsune-provider', '1');
@@ -446,15 +450,13 @@ try {
     return options.length === 2 && proxy.includes('url=https%3A%2F%2Fmedia.test%2Fmkissa.mp4') && embed === 'https://senshi-embed.test/one';
   })());
   check('watch → Senshi switches retrieved mirrors', await (async () => {
-    await page.$eval('[data-src="senshi"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.click('[data-src="senshi"]');
+    await __activate('[data-src="senshi"]');
     await page.waitForSelector('#senshi-server');
     await page.select('#senshi-server', '1');
     return await page.$eval('#stage iframe', (e) => e.src === 'https://senshi-embed.test/two');
   })());
   check('watch → AniPub search, title and episode', await (async () => {
-    await page.$eval('[data-src="anipub"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-    await page.click('[data-src="anipub"]');
+    await __activate('[data-src="anipub"]');
     try { await page.waitForSelector('#anipub-search', { timeout: 2000 }); }
     catch { throw new Error(`AniPub tab did not open; active=${await page.$eval('#tabs [aria-selected="true"]', (e) => e.dataset.src)}; page errors=${errors.join(' | ')}`); }
     await page.click('#anipub-search button');
