@@ -163,9 +163,8 @@ export default async function watch(ctx) {
 
   const paintTabs = () => {
     render($('#tabs'), tabs.map((t) => html`<button role="tab" aria-selected="${t.id === active.id ? 'true' : 'false'}" tabindex="${t.id === active.id ? '0' : '-1'}" class="chip ${t.id === active.id ? 'active' : ''}" data-src="${t.id}" title="${t.note || ''}">${icon('film')} ${t.label}</button>`));
-    syncSlider();
-    // Keep the selected server visible when the list scrolls or a page reloads.
-    revealInTrack($('#tabs'), $(`[data-src="${active.id}"]`, ctx.el));
+    // Re-measure after layout so the arrows reflect the newly rendered list.
+    requestAnimationFrame(() => { syncSlider(); revealInTrack($('#tabs'), $(`[data-src="${active.id}"]`, ctx.el)); });
   };
 
   /* Both sliders share one behaviour: page-sized moves and honest arrows. */
