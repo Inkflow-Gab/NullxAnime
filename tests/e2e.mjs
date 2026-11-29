@@ -299,8 +299,10 @@ try {
     // saved dub track to be applied to the fresh iframe.
     await page.waitForFunction(() => location.hash.startsWith('#/watch/1000/2') && !!document.querySelector('#stage iframe'));
     await page.waitForFunction(() => document.querySelector('#stage iframe')?.src.endsWith('/1000/2/dub'));
-    // The fresh page keeps the remembered dub choice.
-    const ok = switched && (await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/2/dub')));
+    // The fresh page keeps the remembered dub choice (checked on the frame that
+    // passed the wait above, so a re-render cannot race the assertion).
+    const remembered = await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/2/dub'));
+    const ok = switched && remembered;
     await visit('/watch/1000/1', '#stage iframe'); await page.click('[data-instant-audio="sub"]');
     return ok && await page.$eval('#stage iframe', (e) => e.src.endsWith('/1000/1/sub'));
   })());
