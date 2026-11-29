@@ -776,3 +776,14 @@ html[data-theme="light"] .free-card .free-actions .btn.ghost { background: rgba(
   .free-card .free-actions .btn { height: 38px; padding: 0 10px; flex: 1 1 auto; justify-content: center; }
 }
 .watch-free-all { justify-self: start; }
+
+/* Long horizontal lists must never stretch the watch grid. `1fr` tracks use an
+   auto minimum, so every wrapper between the grid and the scroller gets an
+   explicit zero minimum; otherwise a 24-episode strip widens the column and the
+   page silently overflows on phones. */
+.watch { grid-template-columns: minmax(0, 1fr) 360px; }
+.watch-main { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.watch-main > * { min-width: 0; }
+.episode-strip, .server-slider { min-width: 0; max-width: 100%; }
+.ep-strip-track, .server-slider .source-tabs { min-width: 0; max-width: 100%; }
+@media (max-width: 1100px) { .watch { grid-template-columns: minmax(0, 1fr); } }
